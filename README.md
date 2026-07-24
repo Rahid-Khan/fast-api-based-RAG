@@ -36,43 +36,43 @@
 
 ### Login & Registration
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150511.png" width="45%" alt="Login" />
+  <img src="picture/Screenshot%202026-07-24%20150511.png" width="45%" alt="Login" />
   &nbsp;&nbsp;
-  <img src="picture\Screenshot 2026-07-24 150557.png" width="45%" alt="Register" />
+  <img src="picture/Screenshot%202026-07-24%20150557.png" width="45%" alt="Register" />
 </p>
 
 ### Dashboard
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150618.png" width="90%" alt="Dashboard" />
+  <img src="picture/Screenshot%202026-07-24%20150618.png" width="90%" alt="Dashboard" />
 </p>
 
 ### Knowledge Base Management
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150810.png" width="90%" alt="KB Detail" />
+  <img src="picture/Screenshot%202026-07-24%20150810.png" width="90%" alt="KB Detail" />
 </p>
 
 ### Chat with Source Citations
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150636.png" width="90%" alt="Chat" />
+  <img src="picture/Screenshot%202026-07-24%20150636.png" width="90%" alt="Chat" />
 </p>
 
 ### API Key Management
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150651.png" width="90%" alt="API Keys" />
+  <img src="picture/Screenshot%202026-07-24%20150651.png" width="90%" alt="API Keys" />
 </p>
 
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150725.png" width="50%" alt="Create API Key" />
+  <img src="picture/Screenshot%202026-07-24%20150725.png" width="50%" alt="Create API Key" />
 </p>
 
 ### Analytics Dashboard
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150810.png" width="90%" alt="Analytics" />
+  <img src="picture/Screenshot%202026-07-24%20150810.png" width="90%" alt="Analytics" />
 </p>
 
 ### Account Settings
 <p align="center">
-  <img src="picture\Screenshot 2026-07-24 150810.png" width="90%" alt="Account Settings" />
+  <img src="picture/Screenshot%202026-07-24%20150810.png" width="90%" alt="Account Settings" />
 </p>
 
 ---

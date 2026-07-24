@@ -68,9 +68,9 @@ Desktop.ini
 logs/
 
 # ── Screenshots (reference images, not source code) ─────────────
-Screenshot*.png
-screenshot*.png
-*.png
+# Ignore only OS-generated screenshots, not project screenshots
+Screen Shot*.png
+ScreenShot*.png
 
 # ── Stray pip artifacts ─────────────────────────────────────────
 =*
