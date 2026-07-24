@@ -1,0 +1,95 @@
+# ── Python ──────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+*.whl
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ── Virtual environment ─────────────────────────────────────────
+myenv/
+venv/
+.venv/
+ENV/
+env/
+
+# ── Environment variables (SECRETS — never commit) ─────────────
+.env
+.env.local
+.env.production
+.env.*.local
+
+# ── Database ────────────────────────────────────────────────────
+data/*.db
+data/*.sqlite3
+data/*.sqlite
+
+# ── FAISS vector store indexes ──────────────────────────────────
+data/vector_store/
+
+# ── Uploaded files ──────────────────────────────────────────────
+data/uploads/
+
+# ── Data directory (contains runtime artifacts) ─────────────────
+data/
+
+# ── IDE / Editor ────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+.classpath
+*.sublime-project
+*.sublime-workspace
+
+# ── OS files ────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── Logs ────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Screenshots (reference images, not source code) ─────────────
+Screenshot*.png
+screenshot*.png
+*.png
+
+# ── Stray pip artifacts ─────────────────────────────────────────
+=*
+
+# ── MiMoCode workspace ─────────────────────────────────────────
+.mimocode/
+
+# ── PyInstaller ─────────────────────────────────────────────────
+*.manifest
+*.spec
+
+# ── Testing / Coverage ──────────────────────────────────────────
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/

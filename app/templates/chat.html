@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+{% block title %}Chat - RAG Web UI{% endblock %}
+{% block breadcrumbs %}
+<a href="/dashboard" class="hover:text-gray-600">Dashboard</a>
+<span>›</span>
+<span>Chat</span>
+<span>›</span>
+<span id="bc-kb" class="text-gray-900">{{ kb_id }}</span>
+{% endblock %}
+
+{% block content %}
+<!-- Provider selector bar -->
+<div class="flex items-center gap-3 mb-4 bg-white border border-gray-200 rounded-xl px-4 py-2.5">
+  <span class="text-xs font-medium text-gray-500">Model:</span>
+  <select id="provider-select" class="text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white">
+  </select>
+  <span class="text-xs text-gray-400" id="model-label"></span>
+  <div class="flex-1"></div>
+  <button onclick="newConversation()" class="text-xs btn-secondary px-3 py-1">+ New Chat</button>
+</div>
+<div id="no-api-warning" class="hidden mb-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
+  <svg class="w-5 h-5 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+  <div>
+    <div class="text-sm font-medium text-amber-800">No API keys configured</div>
+    <div class="text-xs text-amber-600">Add your own API key in <a href="/settings/providers" class="underline font-medium">Model Providers</a> to start chatting.</div>
+  </div>
+</div>
+
+<div class="flex h-[calc(100vh-160px)]">
+  <!-- Conversation history sidebar -->
+  <div class="w-56 border-r border-gray-200 bg-white overflow-y-auto flex-shrink-0 mr-4 rounded-xl hidden md:block">
+    <div class="p-3">
+      <div class="text-xs font-medium text-gray-400 uppercase px-2 mb-2">Conversations</div>
+      <div id="conv-list" class="space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- Chat area -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <div id="messages" class="flex-1 overflow-y-auto pb-4 space-y-4">
+      <div class="text-center text-gray-400 py-12" id="empty-chat">
+        <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+        <p class="font-medium">Ask a question about your knowledge base</p>
+        <p class="text-sm mt-1">The AI will answer based on your uploaded documents</p>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="border-t border-gray-200 pt-4">
+      <form id="chat-form" class="flex gap-2">
+        <input type="text" id="chat-input" placeholder="Ask a question..." required
+          class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+        <button type="submit" id="send-btn" class="btn-primary px-5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Citation panel -->
+  <div id="citation-panel" class="w-96 border-l border-gray-200 bg-white overflow-y-auto hidden flex-shrink-0 ml-4 rounded-xl">
+    <div class="p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-gray-900">Source Details</h3>
+        <button onclick="document.getElementById('citation-panel').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="citation-content"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const KB_ID = {{ kb_id }};
+let currentConversationId = null;
+let connectedProviders = [];
+let isStreaming = false;
+let abortController = null;
+
+// ── Providers ──
+async function loadProviders() {
+  try {
+    const res = await fetch('/settings/providers');
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    const all = await res.json();
+    connectedProviders = all.filter(p => p.connected);
+    const sel = document.getElementById('provider-select');
+    const sendBtn = document.getElementById('send-btn');
+    const chatInput = document.getElementById('chat-input');
+
+    if (connectedProviders.length === 0) {
+      document.getElementById('no-api-warning').classList.remove('hidden');
+      sendBtn.disabled = true;
+      sendBtn.className = 'btn-primary px-5 bg-gray-300 cursor-not-allowed';
+      chatInput.disabled = true;
+      chatInput.placeholder = 'Configure an API key in Model Providers to chat...';
+      sel.innerHTML = '<option value="">No providers configured</option>';
+    } else {
+      connectedProviders.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.provider;
+        opt.textContent = p.provider.charAt(0).toUpperCase() + p.provider.slice(1) + (p.default_model ? ` (${p.default_model})` : '');
+        sel.appendChild(opt);
+      });
+    }
+    updateModelLabel();
+  } catch(e) { console.error(e); }
+}
+document.getElementById('provider-select').addEventListener('change', updateModelLabel);
+function updateModelLabel() {
+  const sel = document.getElementById('provider-select');
+  const label = document.getElementById('model-label');
+  const p = connectedProviders.find(x => x.provider === sel.value);
+  label.textContent = p ? `Using ${p.default_model || 'default model'}` : '';
+}
+
+// ── Conversation list ──
+async function loadConversations() {
+  try {
+    const res = await fetch(`/api/chat/${KB_ID}/conversations`);
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    const convs = await res.json();
+    const el = document.getElementById('conv-list');
+    el.innerHTML = convs.length === 0
+      ? '<div class="text-xs text-gray-400 px-2">No conversations yet</div>'
+      : convs.map(c => `
+        <button onclick="switchConversation(${c.conversation_id})"
+          class="w-full text-left px-2 py-2 rounded-lg text-sm hover:bg-gray-100 ${c.conversation_id === currentConversationId ? 'bg-gray-100 font-medium' : ''}">
+          <div class="text-gray-700 truncate">${esc(c.preview || 'New conversation')}</div>
+          <div class="text-xs text-gray-400">${c.message_count} messages · ${timeAgo(c.started_at)}</div>
+        </button>
+      `).join('');
+  } catch(e) { console.error(e); }
+}
+
+function newConversation() {
+  currentConversationId = null;
+  document.getElementById('messages').innerHTML = `
+    <div class="text-center text-gray-400 py-12" id="empty-chat">
+      <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+      <p class="font-medium">Ask a question about your knowledge base</p>
+      <p class="text-sm mt-1">The AI will answer based on your uploaded documents</p>
+    </div>`;
+  document.getElementById('citation-panel').classList.add('hidden');
+  loadConversations();
+}
+
+async function switchConversation(convId) {
+  currentConversationId = convId;
+  document.getElementById('citation-panel').classList.add('hidden');
+  const el = document.getElementById('messages');
+  el.innerHTML = '';
+
+  try {
+    const res = await fetch(`/api/chat/${KB_ID}/history?conversation_id=${convId}`);
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    const msgs = await res.json();
+    if (msgs.length === 0) {
+      el.innerHTML = '<div class="text-center text-gray-400 py-12">Empty conversation</div>';
+    } else {
+      msgs.forEach(m => appendMessage(m.role, m.content, m.citations, false));
+      el.scrollTop = el.scrollHeight;
+    }
+  } catch(e) { console.error(e); }
+  loadConversations();
+}
+
+// ── History on load ──
+async function loadHistory() {
+  try {
+    const res = await fetch(`/api/chat/${KB_ID}/history`);
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    const msgs = await res.json();
+    const el = document.getElementById('messages');
+    if (msgs.length > 0) {
+      document.getElementById('empty-chat')?.remove();
+      // Find the most recent conversation
+      const lastMsg = msgs[msgs.length - 1];
+      if (lastMsg.citations && lastMsg.citations.length) {
+        currentConversationId = msgs[0].id; // will be set by stream
+      }
+      msgs.forEach(m => appendMessage(m.role, m.content, m.citations, false));
+      el.scrollTop = el.scrollHeight;
+    }
+  } catch(e) { console.error(e); }
+}
+
+// ── Streaming chat ──
+document.getElementById('chat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const q = input.value.trim();
+  if (!q || isStreaming) return;
+  input.value = '';
+
+  document.getElementById('empty-chat')?.remove();
+  appendMessage('user', q, null, true);
+
+  // Create streaming assistant bubble
+  const assistantEl = createStreamingBubble();
+  const sendBtn = document.getElementById('send-btn');
+  isStreaming = true;
+  sendBtn.disabled = true;
+
+  abortController = new AbortController();
+
+  try {
+    const res = await fetch(`/api/chat/${KB_ID}/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: q,
+        provider: document.getElementById('provider-select').value || undefined,
+        conversation_id: currentConversationId,
+      }),
+      signal: abortController.signal,
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.detail || 'Request failed');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullAnswer = '';
+    let sourcesData = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6);
+        let event;
+        try { event = JSON.parse(payload); } catch { continue; }
+
+        if (event.type === 'token') {
+          fullAnswer += event.content;
+          updateStreamingBubble(assistantEl, fullAnswer);
+        } else if (event.type === 'sources') {
+          sourcesData = event;
+          currentConversationId = event.conversation_id;
+        } else if (event.type === 'done') {
+          finalizeStreamingBubble(assistantEl, event.content || fullAnswer, sourcesData);
+        } else if (event.type === 'error') {
+          setErrorStreamingBubble(assistantEl, event.content);
+        }
+      }
+    }
+  } catch(err) {
+    if (err.name !== 'AbortError') {
+      setErrorStreamingBubble(assistantEl, err.message);
+    }
+  } finally {
+    isStreaming = false;
+    sendBtn.disabled = false;
+    input.focus();
+    abortController = null;
+    loadConversations();
+  }
+});
+
+function createStreamingBubble() {
+  const el = document.getElementById('messages');
+  const wrapper = document.createElement('div');
+  wrapper.className = 'flex justify-start';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bg-white border border-gray-200 px-4 py-3 rounded-2xl rounded-bl-md max-w-2xl text-sm text-gray-800 shadow-sm msg-bubble';
+
+  const text = document.createElement('div');
+  text.className = 'msg-text whitespace-pre-wrap';
+  text.innerHTML = '<span class="inline-block w-2 h-4 bg-gray-400 animate-pulse rounded-sm"></span>';
+  bubble.appendChild(text);
+  wrapper.appendChild(bubble);
+  el.appendChild(wrapper);
+  el.scrollTop = el.scrollHeight;
+
+  return { wrapper, bubble, textEl: text };
+}
+
+function updateStreamingBubble(els, content) {
+  els.textEl.textContent = content;
+  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+}
+
+function finalizeStreamingBubble(els, content, sourcesData) {
+  els.textEl.textContent = content;
+  els.textEl.classList.remove('animate-pulse');
+
+  if (sourcesData && sourcesData.citations && sourcesData.citations.length > 0) {
+    const citationBtns = document.createElement('div');
+    citationBtns.className = 'mt-2 flex flex-wrap gap-1';
+    sourcesData.sources.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'text-xs px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 hover:bg-brand-200';
+      btn.textContent = `[${i + 1}]`;
+      btn.onclick = () => showCitations(sourcesData.sources, sourcesData.citations);
+      citationBtns.appendChild(btn);
+    });
+    els.bubble.appendChild(citationBtns);
+  }
+  document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+}
+
+function setErrorStreamingBubble(els, message) {
+  els.textEl.textContent = 'Error: ' + message;
+  els.textEl.classList.remove('animate-pulse');
+  els.textEl.classList.add('text-red-500');
+}
+
+// ── Message rendering (for history) ──
+function appendMessage(role, content, citations, animate) {
+  const el = document.getElementById('messages');
+  const isUser = role === 'user';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+
+  const bubble = document.createElement('div');
+  bubble.className = isUser
+    ? 'bg-gray-900 text-white px-4 py-3 rounded-2xl rounded-br-md max-w-xl text-sm'
+    : 'bg-white border border-gray-200 px-4 py-3 rounded-2xl rounded-bl-md max-w-2xl text-sm text-gray-800 shadow-sm msg-bubble';
+
+  const text = document.createElement('div');
+  text.className = 'msg-text whitespace-pre-wrap';
+  text.textContent = content;
+  bubble.appendChild(text);
+
+  if (!isUser && citations && citations.length > 0) {
+    // For history messages, we don't have full source objects, just citations
+    const citationBtns = document.createElement('div');
+    citationBtns.className = 'mt-2 flex flex-wrap gap-1';
+    citations.forEach((c, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'text-xs px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 hover:bg-brand-200';
+      btn.textContent = `[${c.index || i + 1}]`;
+      btn.title = c.source || '';
+      btn.onclick = () => showCitationDetail(c);
+      citationBtns.appendChild(btn);
+    });
+    bubble.appendChild(citationBtns);
+  }
+
+  wrapper.appendChild(bubble);
+  el.appendChild(wrapper);
+  if (animate) el.scrollTop = el.scrollHeight;
+  return wrapper;
+}
+
+// ── Citations ──
+function showCitations(sources, citations) {
+  const panel = document.getElementById('citation-panel');
+  const content = document.getElementById('citation-content');
+  panel.classList.remove('hidden');
+
+  content.innerHTML = sources.map((s, i) => {
+    const meta = s.metadata || {};
+    const cit = citations ? citations[i] : {};
+    return `
+      <div class="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-100">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-xs font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">[${i+1}]</span>
+          <span class="text-sm font-medium text-gray-900">${esc(s.source)}</span>
+        </div>
+        <div class="text-xs text-gray-600 leading-relaxed mb-3">${esc(s.snippet)}</div>
+        <div class="text-xs text-gray-400 space-y-0.5 border-t border-gray-200 pt-2">
+          <div class="flex justify-between"><span>Debug Info:</span></div>
+          ${meta.chunk_id ? `<div class="flex justify-between"><span class="text-gray-400">chunk_id:</span><span class="text-gray-500 font-mono text-[10px]">${esc(String(meta.chunk_id).substring(0,20))}...</span></div>` : ''}
+          ${meta.document_id ? `<div class="flex justify-between"><span class="text-gray-400">document_id:</span><span class="text-gray-500">${meta.document_id}</span></div>` : ''}
+          ${meta.kb_id ? `<div class="flex justify-between"><span class="text-gray-400">kb_id:</span><span class="text-gray-500">${meta.kb_id}</span></div>` : ''}
+          ${meta.page ? `<div class="flex justify-between"><span class="text-gray-400">page:</span><span class="text-gray-500">${meta.page}</span></div>` : ''}
+          ${meta.source ? `<div class="flex justify-between"><span class="text-gray-400">source:</span><span class="text-gray-500">${esc(meta.source)}</span></div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function showCitationDetail(citation) {
+  const panel = document.getElementById('citation-panel');
+  const content = document.getElementById('citation-content');
+  panel.classList.remove('hidden');
+  content.innerHTML = `
+    <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+      <div class="text-sm font-medium text-gray-900 mb-2">${esc(citation.source || 'Unknown')}</div>
+      <div class="text-xs text-gray-400 space-y-0.5">
+        ${citation.page ? `<div>Page: ${citation.page}</div>` : ''}
+        ${citation.document_id ? `<div>Document ID: ${citation.document_id}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// ── Helpers ──
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function timeAgo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return 'just now';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  return Math.floor(hrs / 24) + 'd ago';
+}
+
+// ── Init ──
+loadProviders();
+loadConversations();
+loadHistory();
+document.getElementById('chat-input').focus();
+</script>
+{% endblock %}

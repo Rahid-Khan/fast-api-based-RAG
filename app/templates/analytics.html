@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Analytics - RAG Web UI{% endblock %}
+{% block breadcrumbs %}
+<a href="/dashboard" class="hover:text-gray-600">Dashboard</a>
+<span>›</span>
+<span class="text-gray-900">Analytics</span>
+{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold text-gray-900 mb-6">Analytics</h1>
+
+<!-- Overview cards -->
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-kbs">—</div>
+    <div class="text-xs text-gray-500 mt-1">Knowledge Bases</div>
+  </div>
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-docs">—</div>
+    <div class="text-xs text-gray-500 mt-1">Documents</div>
+  </div>
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-chunks">—</div>
+    <div class="text-xs text-gray-500 mt-1">Chunks Indexed</div>
+  </div>
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-queries">—</div>
+    <div class="text-xs text-gray-500 mt-1">Total Queries</div>
+  </div>
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-today">—</div>
+    <div class="text-xs text-gray-500 mt-1">Queries Today</div>
+  </div>
+  <div class="stat-card text-center">
+    <div class="text-2xl font-bold text-brand-600" id="stat-storage">—</div>
+    <div class="text-xs text-gray-500 mt-1">Storage Used</div>
+  </div>
+</div>
+
+<!-- Activity chart -->
+<div class="bg-white border border-gray-200 rounded-xl p-6 mb-8">
+  <h2 class="font-bold text-gray-900 mb-4">Activity (Last 30 Days)</h2>
+  <div id="chart-container" class="relative" style="height: 240px;">
+    <canvas id="activity-chart"></canvas>
+  </div>
+  <div class="flex items-center gap-4 mt-3 text-xs text-gray-500">
+    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brand-500 inline-block"></span> Queries</span>
+    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span> Documents</span>
+  </div>
+</div>
+
+<!-- Per-KB stats -->
+<div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+  <div class="px-6 py-4 border-b border-gray-100">
+    <h2 class="font-bold text-gray-900">Knowledge Base Breakdown</h2>
+  </div>
+  <table class="w-full">
+    <thead>
+      <tr class="text-left text-xs font-medium text-gray-500 uppercase border-b border-gray-100">
+        <th class="px-6 py-3">Name</th>
+        <th class="px-6 py-3">Documents</th>
+        <th class="px-6 py-3">Chunks</th>
+        <th class="px-6 py-3">Queries</th>
+        <th class="px-6 py-3">Storage</th>
+        <th class="px-6 py-3">Last Queried</th>
+      </tr>
+    </thead>
+    <tbody id="kb-stats-tbody">
+      <tr><td colspan="6" class="px-6 py-8 text-center text-gray-400">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadAnalytics() {
+  try {
+    const [overviewRes, activityRes, kbRes] = await Promise.all([
+      fetch('/api/analytics/overview'),
+      fetch('/api/analytics/activity'),
+      fetch('/api/analytics/kb'),
+    ]);
+
+    if (overviewRes.status === 401 || overviewRes.status === 307) { window.location.href = '/auth/login'; return; }
+
+    // Overview
+    const ov = await overviewRes.json();
+    document.getElementById('stat-kbs').textContent = ov.total_kbs;
+    document.getElementById('stat-docs').textContent = ov.total_documents;
+    document.getElementById('stat-chunks').textContent = ov.total_chunks.toLocaleString();
+    document.getElementById('stat-queries').textContent = ov.total_queries;
+    document.getElementById('stat-today').textContent = ov.queries_today;
+    document.getElementById('stat-storage').textContent = formatSize(ov.total_storage_bytes);
+
+    // Activity chart
+    const act = await activityRes.json();
+    if (act.labels.length > 0) {
+      const ctx = document.getElementById('activity-chart').getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: act.labels,
+          datasets: [
+            {
+              label: 'Queries',
+              data: act.queries,
+              backgroundColor: 'rgba(99, 102, 241, 0.6)',
+              borderRadius: 4,
+            },
+            {
+              label: 'Documents',
+              data: act.documents,
+              backgroundColor: 'rgba(34, 197, 94, 0.6)',
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 } } },
+          },
+        },
+      });
+    }
+
+    // Per-KB table
+    const kbs = await kbRes.json();
+    const tbody = document.getElementById('kb-stats-tbody');
+    if (kbs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-400">No data yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = kbs.map(kb => `
+      <tr class="border-b border-gray-50 hover:bg-gray-50 cursor-pointer" onclick="location.href='/knowledge/${kb.id}'">
+        <td class="px-6 py-3 text-sm font-medium text-gray-900">${esc(kb.name)}</td>
+        <td class="px-6 py-3 text-sm text-gray-600">${kb.document_count}</td>
+        <td class="px-6 py-3 text-sm text-gray-600">${kb.total_chunks.toLocaleString()}</td>
+        <td class="px-6 py-3 text-sm text-gray-600">${kb.query_count}</td>
+        <td class="px-6 py-3 text-sm text-gray-600">${formatSize(kb.total_size_bytes)}</td>
+        <td class="px-6 py-3 text-sm text-gray-500">${kb.last_query_at ? timeAgo(kb.last_query_at) : 'Never'}</td>
+      </tr>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let i = 0, size = bytes;
+  while (size >= 1024 && i < 3) { size /= 1024; i++; }
+  return size.toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+}
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return 'just now';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  return Math.floor(hrs / 24) + 'd ago';
+}
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+loadAnalytics();
+</script>
+{% endblock %}

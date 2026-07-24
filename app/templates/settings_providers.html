@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Model Providers - RAG Web UI{% endblock %}
+{% block breadcrumbs %}
+<a href="/dashboard" class="hover:text-gray-600">Dashboard</a>
+<span>›</span>
+<span class="text-gray-900">Model Providers</span>
+{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold text-gray-900 mb-2">Model Providers</h1>
+<p class="text-sm text-gray-500 mb-6">Configure your own API keys for LLM providers. Keys are encrypted and stored securely.</p>
+
+<div id="providers-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <!-- filled by JS -->
+</div>
+<div id="loading" class="text-center py-8 text-gray-400">Loading providers...</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PROVIDER_META = {
+  anthropic: { name: 'Anthropic (Claude)', icon: 'C', color: 'bg-orange-100 text-orange-700', desc: 'Claude 3.5 Sonnet, Claude 3 Opus' },
+  openai: { name: 'OpenAI', icon: 'O', color: 'bg-green-100 text-green-700', desc: 'GPT-4o, GPT-4o-mini, GPT-4 Turbo' },
+  groq: { name: 'Groq', icon: 'G', color: 'bg-purple-100 text-purple-700', desc: 'Llama 3.3 70B, Mixtral' },
+  huggingface: { name: 'Hugging Face', icon: 'H', color: 'bg-yellow-100 text-yellow-700', desc: 'Llama, Mistral, Zephyr, etc.' },
+};
+
+let providers = [];
+
+async function loadProviders() {
+  try {
+    const res = await fetch('/settings/providers');
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    providers = await res.json();
+    render();
+  } catch(e) { console.error(e); }
+}
+
+function render() {
+  const grid = document.getElementById('providers-grid');
+  document.getElementById('loading').remove();
+  grid.innerHTML = providers.map(p => {
+    const meta = PROVIDER_META[p.provider] || { name: p.provider, icon: '?', color: 'bg-gray-100 text-gray-700', desc: '' };
+    return `
+    <div class="bg-white border border-gray-200 rounded-xl p-5">
+      <div class="flex items-start justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg ${meta.color} flex items-center justify-center font-bold text-sm">${meta.icon}</div>
+          <div>
+            <div class="font-semibold text-gray-900">${meta.name}</div>
+            <div class="text-xs text-gray-500">${meta.desc}</div>
+          </div>
+        </div>
+        ${p.connected
+          ? '<span class="badge badge-green">Connected</span>'
+          : '<span class="badge bg-gray-100 text-gray-500">Not configured</span>'
+        }
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1">API Key</label>
+          <div class="flex gap-2">
+            <input type="password" id="key-${p.provider}" placeholder="${p.connected ? p.key_preview : 'Enter your API key'}"
+              class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1">Default Model (optional)</label>
+          <input type="text" id="model-${p.provider}" value="${esc(p.default_model)}" placeholder="${esc(p.default_model)}"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="saveProvider('${p.provider}')" class="btn-primary text-xs px-4 py-1.5" id="save-${p.provider}">
+            ${p.connected ? 'Update' : 'Save'}
+          </button>
+          ${p.connected ? `<button onclick="deleteProvider('${p.provider}')" class="btn-secondary text-xs px-4 py-1.5 text-red-500 border-red-200 hover:bg-red-50">Disconnect</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function saveProvider(provider) {
+  const keyInput = document.getElementById(`key-${provider}`);
+  const modelInput = document.getElementById(`model-${provider}`);
+  const apiKey = keyInput.value.trim();
+  if (!apiKey) { alert('Please enter an API key'); return; }
+
+  const btn = document.getElementById(`save-${provider}`);
+  btn.textContent = 'Saving...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/settings/providers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider, api_key: apiKey, default_model: modelInput.value.trim() }),
+    });
+    if (!res.ok) { const d = await res.json(); throw new Error(d.detail); }
+    keyInput.value = '';
+    keyInput.placeholder = '••••' + apiKey.slice(-4);
+    loadProviders();
+  } catch(e) { alert(e.message || 'Failed to save'); }
+  finally { btn.textContent = 'Save'; btn.disabled = false; }
+}
+
+async function deleteProvider(provider) {
+  if (!confirm(`Disconnect ${provider}?`)) return;
+  await fetch(`/settings/providers/${provider}`, { method: 'DELETE' });
+  loadProviders();
+}
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+loadProviders();
+</script>
+{% endblock %}

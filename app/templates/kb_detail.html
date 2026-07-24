@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Base - RAG Web UI{% endblock %}
+{% block breadcrumbs %}
+<a href="/dashboard" class="hover:text-gray-600">Dashboard</a>
+<span>›</span>
+<span>Knowledge</span>
+<span>›</span>
+<span id="bc-kb" class="text-gray-900">{{ kb_id }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Knowledge Base</h1>
+  <div class="flex gap-2">
+    <button onclick="openUrlModal()" class="btn-secondary">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+      Ingest URL
+    </button>
+    <button onclick="openUploadModal()" class="btn-primary">+ Add Document</button>
+  </div>
+</div>
+
+<div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+  <table class="w-full">
+    <thead>
+      <tr class="border-b border-gray-100 text-left text-xs font-medium text-gray-500 uppercase">
+        <th class="px-6 py-3">Name</th>
+        <th class="px-6 py-3">Size</th>
+        <th class="px-6 py-3">Created</th>
+        <th class="px-6 py-3">Status</th>
+        <th class="px-6 py-3">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="doc-table-body">
+      <tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-4 flex gap-2">
+  <a href="/chat/{{ kb_id }}" class="btn-primary">Open Chat</a>
+  <button onclick="deleteKB()" class="btn-secondary text-red-500 border-red-200 hover:bg-red-50">Delete Knowledge Base</button>
+</div>
+
+<!-- Upload Modal -->
+<div id="upload-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-content p-6">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="text-lg font-bold text-gray-900">Add Document</h3>
+      <button onclick="closeUploadModal()" class="text-gray-400 hover:text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p class="text-sm text-gray-500 mb-5">Upload a document to your knowledge base. Supported formats: PDF, DOCX, Markdown, and Text files.</p>
+
+    <!-- Steps -->
+    <div class="flex justify-center gap-16 mb-6">
+      <div class="text-center">
+        <div class="step-circle step-active mx-auto mb-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        </div>
+        <div class="text-xs font-medium text-gray-900">1. Upload</div>
+      </div>
+      <div class="text-center">
+        <div class="step-circle step-inactive mx-auto mb-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <div class="text-xs font-medium text-gray-400">2. Preview</div>
+      </div>
+      <div class="text-center">
+        <div class="step-circle step-inactive mx-auto mb-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <div class="text-xs font-medium text-gray-400">3. Process</div>
+      </div>
+    </div>
+
+    <!-- Drop zone -->
+    <div id="drop-zone" class="drop-zone mb-4" onclick="document.getElementById('file-input').click()">
+      <svg class="w-10 h-10 mx-auto mb-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+      <div class="font-medium text-gray-700">Drop your files here or click to browse</div>
+      <div class="text-sm text-gray-400">Supports PDF, DOCX, TXT, MD, CSV, code files, and more</div>
+      <input type="file" id="file-input" accept=".pdf,.txt,.md,.csv,.docx,.pptx,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.go,.rs,.rb,.php,.swift,.sh,.sql,.r,.yaml,.yml,.toml,.json,.xml,.html,.css" multiple class="hidden" />
+    </div>
+
+    <!-- File list -->
+    <div id="file-list" class="space-y-2 mb-4 hidden"></div>
+
+    <!-- Progress -->
+    <div id="upload-progress" class="hidden mb-4">
+      <div class="text-sm text-gray-600 mb-2" id="upload-status">Uploading...</div>
+      <div class="w-full bg-gray-200 rounded-full h-2">
+        <div id="upload-bar" class="bg-brand-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <button id="upload-btn" onclick="uploadFiles()" class="w-full btn-primary justify-center py-2.5 bg-gray-300 cursor-not-allowed" disabled>
+      Upload Files
+    </button>
+  </div>
+</div>
+
+<!-- URL Ingest Modal -->
+<div id="url-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-content p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-gray-900">Ingest from URL</h3>
+      <button onclick="document.getElementById('url-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p class="text-sm text-gray-500 mb-4">Fetch and index content from a web page URL.</p>
+    <div id="url-error" class="mb-3 p-3 rounded-lg bg-red-50 text-red-600 text-sm hidden"></div>
+    <div id="url-success" class="mb-3 p-3 rounded-lg bg-green-50 text-green-600 text-sm hidden"></div>
+    <form id="url-form" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">URL</label>
+        <input type="url" id="url-input" required placeholder="https://example.com/article"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+      </div>
+      <button type="submit" id="url-submit" class="w-full btn-primary justify-center py-2.5">Fetch & Index</button>
+    </form>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div id="preview-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-content p-6" style="max-width: 800px;">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-gray-900" id="preview-title">Document Preview</h3>
+      <button onclick="document.getElementById('preview-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex gap-3 text-xs text-gray-500 mb-3" id="preview-meta"></div>
+    <pre id="preview-content" class="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs text-gray-700 overflow-auto max-h-96 whitespace-pre-wrap font-mono"></pre>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const KB_ID = {{ kb_id }};
+let selectedFiles = [];
+
+async function loadKB() {
+  try {
+    const res = await fetch(`/api/kb/${KB_ID}`);
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    if (!res.ok) { document.getElementById('doc-table-body').innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-red-400">Knowledge base not found</td></tr>'; return; }
+    const kb = await res.json();
+    document.getElementById('bc-kb').textContent = kb.name;
+    document.title = kb.name + ' - RAG Web UI';
+
+    const tbody = document.getElementById('doc-table-body');
+    if (!kb.documents || kb.documents.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">No documents yet. Click "+ Add Document" to upload files.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = kb.documents.map(d => `
+      <tr class="border-b border-gray-50 hover:bg-gray-50">
+        <td class="px-6 py-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 font-mono">${esc(d.doc_type)}</span>
+            <span class="text-sm font-medium text-gray-900">${esc(d.filename)}</span>
+          </div>
+        </td>
+        <td class="px-6 py-4 text-sm text-gray-500">${formatSize(d.file_size)}</td>
+        <td class="px-6 py-4 text-sm text-gray-500">${timeAgo(d.created_at)}</td>
+        <td class="px-6 py-4"><span class="badge ${d.status === 'indexed' ? 'badge-green' : d.status === 'failed' ? 'badge-red' : 'badge-yellow'}">${d.status}</span></td>
+        <td class="px-6 py-4">
+          <div class="flex gap-1">
+            <button onclick="previewDoc(${d.id})" class="text-xs px-2 py-1 rounded text-brand-600 hover:bg-brand-50">Preview</button>
+            <button onclick="reindexDoc(${d.id})" class="text-xs px-2 py-1 rounded text-gray-600 hover:bg-gray-100">Reindex</button>
+            <button onclick="deleteDoc(${d.id})" class="text-xs px-2 py-1 rounded text-red-500 hover:bg-red-50">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+function openUploadModal() { document.getElementById('upload-modal').classList.remove('hidden'); selectedFiles = []; updateFileList(); }
+function closeUploadModal() { document.getElementById('upload-modal').classList.add('hidden'); selectedFiles = []; }
+
+// Drag & drop
+const dz = document.getElementById('drop-zone');
+['dragenter','dragover'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.add('dragover'); }));
+['dragleave','drop'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.remove('dragover'); }));
+dz.addEventListener('drop', ev => { addFiles(ev.dataTransfer.files); });
+document.getElementById('file-input').addEventListener('change', ev => addFiles(ev.target.files));
+
+function addFiles(fileList) {
+  for (const f of fileList) {
+    if (!selectedFiles.find(s => s.name === f.name && s.size === f.size)) selectedFiles.push(f);
+  }
+  updateFileList();
+}
+
+function updateFileList() {
+  const el = document.getElementById('file-list');
+  const btn = document.getElementById('upload-btn');
+  if (selectedFiles.length === 0) { el.classList.add('hidden'); btn.disabled = true; btn.className = 'w-full btn-primary justify-center py-2.5 bg-gray-300 cursor-not-allowed'; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = selectedFiles.map((f, i) => `
+    <div class="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+      <span class="text-sm text-gray-700">${esc(f.name)} <span class="text-gray-400">(${formatSize(f.size)})</span></span>
+      <button onclick="removeFile(${i})" class="text-red-400 hover:text-red-600 text-xs">Remove</button>
+    </div>
+  `).join('');
+  btn.disabled = false;
+  btn.className = 'w-full btn-primary justify-center py-2.5';
+}
+
+function removeFile(i) { selectedFiles.splice(i, 1); updateFileList(); }
+
+async function uploadFiles() {
+  const btn = document.getElementById('upload-btn');
+  const prog = document.getElementById('upload-progress');
+  const status = document.getElementById('upload-status');
+  const bar = document.getElementById('upload-bar');
+  btn.disabled = true;
+  prog.classList.remove('hidden');
+
+  let done = 0;
+  for (const f of selectedFiles) {
+    status.textContent = `Uploading ${done + 1}/${selectedFiles.length}: ${f.name}`;
+    bar.style.width = `${(done / selectedFiles.length) * 100}%`;
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const res = await fetch(`/api/kb/${KB_ID}/upload`, { method: 'POST', body: fd });
+      if (!res.ok) { const d = await res.json(); alert(d.detail || 'Upload failed'); }
+    } catch(e) { alert('Upload error: ' + e.message); }
+    done++;
+  }
+  bar.style.width = '100%';
+  status.textContent = 'All files uploaded successfully!';
+  setTimeout(() => { closeUploadModal(); loadKB(); }, 1000);
+}
+
+async function deleteDoc(docId) {
+  if (!confirm('Delete this document?')) return;
+  await fetch(`/api/kb/${KB_ID}/documents/${docId}`, { method: 'DELETE' });
+  loadKB();
+}
+
+async function deleteKB() {
+  if (!confirm('Delete this knowledge base and all its documents?')) return;
+  await fetch(`/api/kb/${KB_ID}`, { method: 'DELETE' });
+  window.location.href = '/dashboard';
+}
+
+// ── URL Ingest ──
+function openUrlModal() {
+  document.getElementById('url-modal').classList.remove('hidden');
+  document.getElementById('url-error').classList.add('hidden');
+  document.getElementById('url-success').classList.add('hidden');
+}
+
+document.getElementById('url-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('url-submit');
+  const errEl = document.getElementById('url-error');
+  const okEl = document.getElementById('url-success');
+  const url = document.getElementById('url-input').value.trim();
+  btn.textContent = 'Fetching...';
+  btn.disabled = true;
+  errEl.classList.add('hidden');
+  okEl.classList.add('hidden');
+
+  try {
+    const res = await fetch(`/api/kb/${KB_ID}/url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed');
+    okEl.textContent = `Successfully indexed: ${data.chunks_added} chunks added`;
+    okEl.classList.remove('hidden');
+    document.getElementById('url-input').value = '';
+    setTimeout(() => { document.getElementById('url-modal').classList.add('hidden'); loadKB(); }, 1500);
+  } catch(err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Fetch & Index';
+    btn.disabled = false;
+  }
+});
+
+// ── Document Preview ──
+async function previewDoc(docId) {
+  document.getElementById('preview-modal').classList.remove('hidden');
+  document.getElementById('preview-title').textContent = 'Loading...';
+  document.getElementById('preview-meta').innerHTML = '';
+  document.getElementById('preview-content').textContent = 'Loading preview...';
+
+  try {
+    const res = await fetch(`/api/kb/${KB_ID}/documents/${docId}/preview`);
+    const d = await res.json();
+    document.getElementById('preview-title').textContent = d.filename;
+    document.getElementById('preview-meta').innerHTML = `
+      <span>Type: ${esc(d.doc_type)}</span>
+      <span>Size: ${formatSize(d.file_size)}</span>
+      <span>Chunks: ${d.chunk_count}</span>
+      <span>Status: ${d.status}</span>
+    `;
+    document.getElementById('preview-content').textContent = d.preview || '(No preview available)';
+  } catch(e) {
+    document.getElementById('preview-content').textContent = 'Failed to load preview';
+  }
+}
+
+// ── Reindex ──
+async function reindexDoc(docId) {
+  if (!confirm('Reindex this document? This will re-embed and re-index it.')) return;
+  try {
+    const res = await fetch(`/api/kb/${KB_ID}/documents/${docId}/reindex`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Reindex failed');
+    alert(`Reindexed: ${data.chunk_count} chunks`);
+    loadKB();
+  } catch(e) { alert(e.message); }
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  let size = bytes;
+  while (size >= 1024 && i < 3) { size /= 1024; i++; }
+  return size.toFixed(i > 0 ? 2 : 0) + ' ' + units[i];
+}
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return 'just now';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return 'about ' + hrs + ' hours ago';
+  return Math.floor(hrs / 24) + 'd ago';
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+loadKB();
+</script>
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - RAG Web UI{% endblock %}
+{% block breadcrumbs %}
+<span class="text-gray-900">Dashboard</span>
+{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="bg-gradient-to-r from-brand-50 to-blue-50 rounded-2xl p-8 mb-8 flex items-center justify-between">
+  <div>
+    <h1 class="text-3xl font-bold text-brand-700 mb-2">Knowledge Assistant</h1>
+    <p class="text-gray-600 max-w-xl">Your personal AI-powered knowledge hub. Upload documents, create knowledge bases, and get instant answers through natural conversations.</p>
+  </div>
+  <button onclick="showCreateKB()" class="btn-primary whitespace-nowrap">+ New Knowledge Base</button>
+</div>
+
+<!-- Stats -->
+<div class="grid grid-cols-2 gap-6 mb-8">
+  <div class="stat-card flex items-center gap-4">
+    <div class="w-12 h-12 rounded-xl bg-brand-100 flex items-center justify-center text-brand-600">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>
+    </div>
+    <div>
+      <div class="text-3xl font-bold text-gray-900" id="kb-count">0</div>
+      <div class="text-sm text-gray-500">Knowledge Bases</div>
+      <a href="#kb-list" class="text-sm text-brand-600 hover:underline mt-1 inline-block">View all knowledge bases →</a>
+    </div>
+  </div>
+  <div class="stat-card flex items-center gap-4">
+    <div class="w-12 h-12 rounded-xl bg-brand-100 flex items-center justify-center text-brand-600">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+    </div>
+    <div>
+      <div class="text-3xl font-bold text-gray-900" id="chat-count">0</div>
+      <div class="text-sm text-gray-500">Chat Sessions</div>
+      <a href="#kb-list" class="text-sm text-brand-600 hover:underline mt-1 inline-block">View all chat sessions →</a>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<h2 class="text-xl font-bold text-gray-900 mb-4">Quick Actions</h2>
+<div class="grid grid-cols-3 gap-6 mb-8">
+  <div onclick="showCreateKB()" class="bg-white border border-gray-200 rounded-2xl p-6 text-center cursor-pointer hover:border-brand-300 hover:shadow-sm transition-all">
+    <div class="w-14 h-14 rounded-xl bg-brand-50 flex items-center justify-center mx-auto mb-3 text-brand-600">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+    </div>
+    <div class="font-semibold text-gray-900 mb-1">Create Knowledge Base</div>
+    <div class="text-sm text-gray-500">Build a new AI-powered knowledge repository</div>
+  </div>
+  <div onclick="showUploadHint()" class="bg-white border border-gray-200 rounded-2xl p-6 text-center cursor-pointer hover:border-brand-300 hover:shadow-sm transition-all">
+    <div class="w-14 h-14 rounded-xl bg-brand-50 flex items-center justify-center mx-auto mb-3 text-brand-600">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+    </div>
+    <div class="font-semibold text-gray-900 mb-1">Upload Documents</div>
+    <div class="text-sm text-gray-500">Add PDF, DOCX, MD or TXT files to your knowledge bases</div>
+  </div>
+  <div onclick="showChatHint()" class="bg-white border border-gray-200 rounded-2xl p-6 text-center cursor-pointer hover:border-brand-300 hover:shadow-sm transition-all">
+    <div class="w-14 h-14 rounded-xl bg-purple-50 flex items-center justify-center mx-auto mb-3 text-purple-600">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+    </div>
+    <div class="font-semibold text-gray-900 mb-1">Start Chatting</div>
+    <div class="text-sm text-gray-500">Get instant answers from your knowledge with AI</div>
+  </div>
+</div>
+
+<!-- How It Works -->
+<div class="bg-white border border-gray-200 rounded-2xl p-8 mb-8">
+  <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+    <svg class="w-5 h-5 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    How It Works
+  </h2>
+  <div class="space-y-4">
+    <div class="flex items-start gap-4">
+      <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm flex-shrink-0 mt-0.5">1</div>
+      <div><div class="font-semibold text-gray-900">Create a Knowledge Base</div><div class="text-sm text-gray-500">Start by creating a new knowledge base to organize your information. Give it a name and description that helps you identify its purpose.</div></div>
+    </div>
+    <div class="flex items-start gap-4">
+      <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm flex-shrink-0 mt-0.5">2</div>
+      <div><div class="font-semibold text-gray-900">Upload Documents</div><div class="text-sm text-gray-500">Add your PDF, DOCX, Markdown, or TXT files. They'll be automatically processed, chunked, and indexed for AI-powered search.</div></div>
+    </div>
+    <div class="flex items-start gap-4">
+      <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm flex-shrink-0 mt-0.5">3</div>
+      <div><div class="font-semibold text-gray-900">Chat & Get Answers</div><div class="text-sm text-gray-500">Ask questions in natural language and get AI-powered answers grounded in your documents, complete with source citations.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Knowledge Bases List -->
+<div id="kb-list">
+  <h2 class="text-xl font-bold text-gray-900 mb-4">Your Knowledge Bases</h2>
+  <div id="kb-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+    <!-- filled by JS -->
+  </div>
+  <div id="kb-empty" class="text-center py-12 text-gray-400 hidden">
+    <p class="text-lg mb-2">No knowledge bases yet</p>
+    <p class="text-sm">Click "New Knowledge Base" to get started</p>
+  </div>
+</div>
+
+<!-- Create KB Modal -->
+<div id="create-kb-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-content p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-gray-900">Create Knowledge Base</h3>
+      <button onclick="document.getElementById('create-kb-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="create-kb-form" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+        <input type="text" name="name" required placeholder="e.g. Product Documentation"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Description (optional)</label>
+        <textarea name="description" rows="2" placeholder="What is this knowledge base for?"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('create-kb-modal').classList.add('hidden')" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showCreateKB() { document.getElementById('create-kb-modal').classList.remove('hidden'); }
+function showUploadHint() { alert('Select a Knowledge Base first, then upload documents from there.'); }
+function showChatHint() { alert('Select a Knowledge Base first, then start chatting from there.'); }
+
+async function loadDashboard() {
+  try {
+    const res = await fetch('/api/kb');
+    if (res.status === 401 || res.status === 307) { window.location.href = '/auth/login'; return; }
+    const kbs = await res.json();
+    document.getElementById('kb-count').textContent = kbs.length;
+
+    const grid = document.getElementById('kb-grid');
+    const empty = document.getElementById('kb-empty');
+    grid.innerHTML = '';
+
+    if (kbs.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+
+    let totalDocs = 0;
+    kbs.forEach(kb => {
+      totalDocs += kb.document_count || 0;
+      const card = document.createElement('div');
+      card.className = 'bg-white border border-gray-200 rounded-xl p-5 cursor-pointer hover:border-brand-300 hover:shadow-sm transition-all';
+      card.onclick = () => window.location.href = `/knowledge/${kb.id}`;
+      card.innerHTML = `
+        <div class="font-semibold text-gray-900 mb-1">${esc(kb.name)}</div>
+        <div class="text-sm text-gray-500 mb-3">${esc(kb.description || 'No description')}</div>
+        <div class="flex items-center justify-between text-xs text-gray-400">
+          <span>${kb.document_count || 0} documents</span>
+          <span>${timeAgo(kb.created_at)}</span>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    document.getElementById('chat-count').textContent = totalDocs > 0 ? Math.ceil(totalDocs / 2) : 0;
+  } catch(e) { console.error(e); }
+}
+
+document.getElementById('create-kb-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const res = await fetch('/api/kb', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: form.name.value, description: form.description.value }),
+  });
+  if (res.ok) {
+    document.getElementById('create-kb-modal').classList.add('hidden');
+    form.reset();
+    loadDashboard();
+  } else {
+    const data = await res.json();
+    alert(data.detail || 'Failed to create');
+  }
+});
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function timeAgo(iso) {
+  if (!iso) return '';
+  // Ensure UTC interpretation: append Z if no timezone suffix
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return 'just now';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  return Math.floor(hrs / 24) + 'd ago';
+}
+
+loadDashboard();
+</script>
+{% endblock %}
